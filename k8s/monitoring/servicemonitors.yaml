@@ -1,0 +1,92 @@
+# Prometheus ServiceMonitor for Todo Application
+# Enables automatic metrics collection
+
+---
+# Backend Service Monitor
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: todo-backend-monitor
+  namespace: todo-app
+  labels:
+    app: todo-backend
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: todo-backend
+  endpoints:
+  # Application metrics
+  - port: http
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+  # Dapr metrics
+  - port: dapr-metrics
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+
+---
+# Frontend Service Monitor
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: todo-frontend-monitor
+  namespace: todo-app
+  labels:
+    app: todo-frontend
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: todo-frontend
+  endpoints:
+  - port: http
+    path: /api/metrics
+    interval: 30s
+    scrapeTimeout: 10s
+
+---
+# Notification Service Monitor
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: notification-service-monitor
+  namespace: todo-app
+  labels:
+    app: notification-service
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: notification-service
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+  - port: dapr-metrics
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s
+
+---
+# Kafka Metrics (Strimzi)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kafka-monitor
+  namespace: kafka
+  labels:
+    app: strimzi
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      strimzi.io/kind: Kafka
+  endpoints:
+  - port: tcp-prometheus
+    path: /metrics
+    interval: 30s
+    scrapeTimeout: 10s

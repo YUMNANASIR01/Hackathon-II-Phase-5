@@ -1,0 +1,72 @@
+# Notification Service Deployment
+# Consumes reminder events from Kafka and sends notifications
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: todo-app
+  labels:
+    app: notification-service
+    version: v1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+        version: v1
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "notification-service"
+        dapr.io/app-port: "8002"
+        dapr.io/app-protocol: "http"
+        dapr.io/enable-api-logging: "true"
+        dapr.io/log-level: "info"
+    spec:
+      containers:
+      - name: notification-service
+        image: <your-dockerhub-username>/notification-service:v1
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8002
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: todo-secrets
+              key: DATABASE_URL
+        - name: DAPR_HTTP_PORT
+          value: "3500"
+        - name: PUBSUB_NAME
+          value: "kafka-pubsub"
+        - name: REMINDER_TOPIC
+          value: "reminders"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: todo-app
+spec:
+  selector:
+    app: notification-service
+  ports:
+  - name: http
+    port: 8002
+    targetPort: 8002
+  - name: dapr-http
+    port: 3500
+    targetPort: 3500
+  type: ClusterIP

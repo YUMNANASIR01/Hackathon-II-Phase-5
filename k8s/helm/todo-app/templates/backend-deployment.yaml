@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-backend
+spec:
+  replicas: {{ .Values.replicaCount.backend }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-backend
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-backend
+    spec:
+      containers:
+        - name: backend
+          image: "{{ .Values.image.backend.repository }}:{{ .Values.image.backend.tag }}"
+          imagePullPolicy: {{ .Values.image.backend.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.ports.backend }}
+          env:
+             - name: DATABASE_URL
+               value: {{ .Values.env.databaseUrl | quote }}
+
+             - name: BETTER_AUTH_SECRET
+               value: {{ .Values.env.betterAuthSecret | quote }}
+
+             - name: OPENAI_API_KEY
+               value: {{ .Values.env.openaiApiKey | quote }}

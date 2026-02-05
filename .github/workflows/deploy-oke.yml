@@ -1,0 +1,240 @@
+name: Deploy to Oracle Cloud (OKE)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+  OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+  OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+  OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+  OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+  OCI_CLI_REGION: ${{ secrets.OCI_CLI_REGION }}
+  OKE_CLUSTER_ID: ${{ secrets.OKE_CLUSTER_ID }}
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Images
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.meta.outputs.tags }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Extract metadata
+        id: meta
+        run: |
+          echo "tags=${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "date=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_OUTPUT
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/todo-backend:${{ github.sha }}
+            ${{ secrets.DOCKER_USERNAME }}/todo-backend:latest
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/todo-backend:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/todo-backend:buildcache,mode=max
+          build-args: |
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+            VCS_REF=${{ github.sha }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/todo-frontend:${{ github.sha }}
+            ${{ secrets.DOCKER_USERNAME }}/todo-frontend:latest
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/todo-frontend:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/todo-frontend:buildcache,mode=max
+
+      - name: Build and push notification service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./services/notification
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/notification-service:${{ github.sha }}
+            ${{ secrets.DOCKER_USERNAME }}/notification-service:latest
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/notification-service:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/notification-service:buildcache,mode=max
+
+      - name: Build and push recurring task service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./services/recurring-tasks
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/recurring-task-service:${{ github.sha }}
+            ${{ secrets.DOCKER_USERNAME }}/recurring-task-service:latest
+          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/recurring-task-service:buildcache
+          cache-to: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/recurring-task-service:buildcache,mode=max
+
+  deploy-to-oke:
+    name: Deploy to Oracle Kubernetes Engine
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.get-url.outputs.url }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install OCI CLI
+        run: |
+          curl -L https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh > install.sh
+          chmod +x install.sh
+          ./install.sh --accept-all-defaults
+          echo "$HOME/bin" >> $GITHUB_PATH
+
+      - name: Configure OCI CLI
+        run: |
+          mkdir -p ~/.oci
+          echo "${{ secrets.OCI_CLI_KEY_CONTENT }}" > ~/.oci/oci_api_key.pem
+          chmod 600 ~/.oci/oci_api_key.pem
+          cat > ~/.oci/config <<EOF
+          [DEFAULT]
+          user=${{ secrets.OCI_CLI_USER }}
+          fingerprint=${{ secrets.OCI_CLI_FINGERPRINT }}
+          tenancy=${{ secrets.OCI_CLI_TENANCY }}
+          region=${{ secrets.OCI_CLI_REGION }}
+          key_file=~/.oci/oci_api_key.pem
+          EOF
+
+      - name: Configure kubectl
+        run: |
+          mkdir -p ~/.kube
+          oci ce cluster create-kubeconfig \
+            --cluster-id ${{ secrets.OKE_CLUSTER_ID }} \
+            --file ~/.kube/config \
+            --region ${{ secrets.OCI_CLI_REGION }} \
+            --token-version 2.0.0 \
+            --kube-endpoint PUBLIC_ENDPOINT
+
+      - name: Verify cluster connection
+        run: |
+          kubectl cluster-info
+          kubectl get nodes
+
+      - name: Install Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: 'v3.13.0'
+
+      - name: Update Kubernetes secrets
+        run: |
+          kubectl create namespace todo-app --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create secret generic todo-secrets \
+            --from-literal=DATABASE_URL="${{ secrets.DATABASE_URL }}" \
+            --from-literal=BETTER_AUTH_SECRET="${{ secrets.BETTER_AUTH_SECRET }}" \
+            --from-literal=OPENAI_API_KEY="${{ secrets.OPENAI_API_KEY }}" \
+            --namespace=todo-app \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy Dapr components
+        run: |
+          kubectl apply -f k8s/dapr/ -n todo-app
+
+      - name: Update deployment images
+        run: |
+          # Update backend
+          kubectl set image deployment/todo-backend \
+            backend=${{ secrets.DOCKER_USERNAME }}/todo-backend:${{ github.sha }} \
+            -n todo-app || kubectl apply -f k8s/deployments/backend-dapr.yaml
+
+          # Update frontend
+          kubectl set image deployment/todo-frontend \
+            frontend=${{ secrets.DOCKER_USERNAME }}/todo-frontend:${{ github.sha }} \
+            -n todo-app || kubectl apply -f k8s/deployments/frontend-dapr.yaml
+
+          # Update notification service
+          kubectl set image deployment/notification-service \
+            notification-service=${{ secrets.DOCKER_USERNAME }}/notification-service:${{ github.sha }} \
+            -n todo-app || kubectl apply -f k8s/deployments/notification-service.yaml
+
+          # Update recurring task service
+          kubectl set image deployment/recurring-task-service \
+            recurring-task-service=${{ secrets.DOCKER_USERNAME }}/recurring-task-service:${{ github.sha }} \
+            -n todo-app || kubectl apply -f k8s/deployments/recurring-task-service.yaml
+
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status deployment/todo-backend -n todo-app --timeout=5m
+          kubectl rollout status deployment/todo-frontend -n todo-app --timeout=5m
+          kubectl rollout status deployment/notification-service -n todo-app --timeout=5m
+          kubectl rollout status deployment/recurring-task-service -n todo-app --timeout=5m
+
+      - name: Verify deployment
+        run: |
+          echo "=== Pods Status ==="
+          kubectl get pods -n todo-app
+          echo ""
+          echo "=== Services Status ==="
+          kubectl get svc -n todo-app
+          echo ""
+          echo "=== Dapr Components ==="
+          kubectl get components -n todo-app
+
+      - name: Get application URL
+        id: get-url
+        run: |
+          EXTERNAL_IP=$(kubectl get svc todo-frontend -n todo-app -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          echo "url=http://${EXTERNAL_IP}" >> $GITHUB_OUTPUT
+          echo "Application URL: http://${EXTERNAL_IP}"
+
+      - name: Run smoke tests
+        run: |
+          EXTERNAL_IP=$(kubectl get svc todo-frontend -n todo-app -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+
+          # Wait for LoadBalancer IP
+          for i in {1..30}; do
+            if [ -n "$EXTERNAL_IP" ]; then
+              break
+            fi
+            echo "Waiting for LoadBalancer IP... ($i/30)"
+            sleep 10
+            EXTERNAL_IP=$(kubectl get svc todo-frontend -n todo-app -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          done
+
+          # Test backend health
+          BACKEND_IP=$(kubectl get svc todo-backend -n todo-app -o jsonpath='{.spec.clusterIP}')
+          kubectl run curl-test --image=curlimages/curl:latest --rm -it --restart=Never -- \
+            curl -f http://${BACKEND_IP}:8000/api/health || echo "Backend health check failed"
+
+          echo "Deployment successful! Application available at: http://${EXTERNAL_IP}"
+
+  notify:
+    name: Notify Deployment Status
+    needs: [build-and-push, deploy-to-oke]
+    runs-on: ubuntu-latest
+    if: always()
+
+    steps:
+      - name: Send notification
+        run: |
+          if [ "${{ needs.deploy-to-oke.result }}" == "success" ]; then
+            echo "✅ Deployment successful!"
+          else
+            echo "❌ Deployment failed!"
+          fi

@@ -1,0 +1,41 @@
+# Dapr Bindings Component - Cron for Scheduled Tasks
+# Triggers periodic checks for reminders and recurring tasks
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: reminder-cron
+  namespace: default
+spec:
+  type: bindings.cron
+  version: v1
+  metadata:
+  # Run every minute to check for due reminders
+  - name: schedule
+    value: "@every 1m"
+
+  # Input binding (triggers the application)
+  - name: direction
+    value: "input"
+scopes:
+- notification-service
+
+---
+# Recurring Task Cron Binding
+# Triggers periodic checks for recurring task generation
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: recurring-task-cron
+  namespace: default
+spec:
+  type: bindings.cron
+  version: v1
+  metadata:
+  # Run every 5 minutes to check for recurring tasks
+  - name: schedule
+    value: "@every 5m"
+
+  - name: direction
+    value: "input"
+scopes:
+- recurring-task-service

@@ -1,0 +1,55 @@
+# k8s/agent.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-agent
+  labels:
+    app: todo-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-agent
+  template:
+    metadata:
+      labels:
+        app: todo-agent
+    spec:
+      containers:
+      - name: agent
+        image: todo-agent:v1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8001
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: todo-secrets
+              key: DATABASE_URL
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: todo-secrets
+              key: OPENAI_API_KEY
+        - name: BACKEND_URL
+          value: "http://todo-backend:8000"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-agent
+spec:
+  selector:
+    app: todo-agent
+  ports:
+  - port: 8001
+    targetPort: 8001
+  type: ClusterIP

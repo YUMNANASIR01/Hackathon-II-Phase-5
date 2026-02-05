@@ -1,0 +1,195 @@
+# Network Policies for Todo Application
+# Implements zero-trust security model
+
+---
+# Default Deny All Ingress Traffic
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: todo-app
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+---
+# Allow Frontend to Backend Communication
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-to-backend
+  namespace: todo-app
+spec:
+  podSelector:
+    matchLabels:
+      app: todo-backend
+  policyTypes:
+  - Ingress
+  ingress:
+  # Allow from frontend
+  - from:
+    - podSelector:
+        matchLabels:
+          app: todo-frontend
+    ports:
+    - protocol: TCP
+      port: 8000
+    - protocol: TCP
+      port: 3500  # Dapr HTTP
+    - protocol: TCP
+      port: 50001  # Dapr gRPC
+
+---
+# Allow Backend to Kafka Communication
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-to-kafka
+  namespace: todo-app
+spec:
+  podSelector:
+    matchLabels:
+      app: todo-backend
+  policyTypes:
+  - Egress
+  egress:
+  # Allow to Kafka
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kafka
+    ports:
+    - protocol: TCP
+      port: 9092
+    - protocol: TCP
+      port: 9093
+
+---
+# Allow Notification Service to Kafka
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notification-to-kafka
+  namespace: todo-app
+spec:
+  podSelector:
+    matchLabels:
+      app: notification-service
+  policyTypes:
+  - Egress
+  ingress:
+  - Ingress
+  egress:
+  # Allow to Kafka
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kafka
+    ports:
+    - protocol: TCP
+      port: 9092
+  # Allow to backend
+  - to:
+    - podSelector:
+        matchLabels:
+          app: todo-backend
+    ports:
+    - protocol: TCP
+      port: 8000
+  ingress:
+  # Allow from Dapr sidecar
+  - from:
+    - podSelector:
+        matchLabels:
+          app: notification-service
+    ports:
+    - protocol: TCP
+      port: 8002
+
+---
+# Allow External Traffic to Frontend
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-ingress
+  namespace: todo-app
+spec:
+  podSelector:
+    matchLabels:
+      app: todo-frontend
+  policyTypes:
+  - Ingress
+  ingress:
+  # Allow from anywhere (LoadBalancer)
+  - from: []
+    ports:
+    - protocol: TCP
+      port: 3002
+
+---
+# Allow DNS Resolution
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: todo-app
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  # Allow DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# Allow Dapr Control Plane Communication
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dapr-control-plane
+  namespace: todo-app
+spec:
+  podSelector: {}
+  policyTypes:
+  - Egress
+  egress:
+  # Allow to Dapr system
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: dapr-system
+    ports:
+    - protocol: TCP
+      port: 80
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 50001
+
+---
+# Allow Database Access
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-database-access
+  namespace: todo-app
+spec:
+  podSelector:
+    matchLabels:
+      app: todo-backend
+  policyTypes:
+  - Egress
+  egress:
+  # Allow to external database (Neon)
+  - to:
+    - namespaceSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432

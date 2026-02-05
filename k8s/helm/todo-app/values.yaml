@@ -1,0 +1,30 @@
+replicaCount:
+  frontend: 1
+  backend: 1
+  agent: 1
+
+image:
+  frontend:
+    repository: todo-frontend
+    tag: v1
+    pullPolicy: Never
+  backend:
+    repository: todo-backend
+    tag: v2
+    pullPolicy: Never
+  agent:
+    repository: todo-agent
+    tag: v5
+    pullPolicy: Never
+
+service:
+  ports:
+    frontend: 3002
+    backend: 8000
+    agent: 8001
+
+env:
+    databaseUrl: "postgresql://username:password@your-neon-host.neon.tech/dbname?sslmode=require"
+    betterAuthSecret: "your-secret-key-here"
+    openaiApiKey: "sk-proj-your-openai-api-key-here"
+    

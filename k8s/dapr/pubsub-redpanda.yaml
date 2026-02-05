@@ -1,0 +1,71 @@
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: kafka-pubsub
+  namespace: todo-app
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+  # Redpanda Cloud Bootstrap Servers
+  - name: brokers
+    secretKeyRef:
+      name: redpanda-credentials
+      key: bootstrap-servers
+
+  # SASL Authentication
+  - name: authType
+    value: "password"
+
+  - name: saslUsername
+    secretKeyRef:
+      name: redpanda-credentials
+      key: sasl-username
+
+  - name: saslPassword
+    secretKeyRef:
+      name: redpanda-credentials
+      key: sasl-password
+
+  - name: saslMechanism
+    value: "SCRAM-SHA-256"
+
+  # TLS Configuration (Redpanda Cloud requires TLS)
+  - name: authRequired
+    value: "true"
+
+  # Message configuration
+  - name: maxMessageBytes
+    value: "1048576"  # 1MB max message size
+
+  # Consumer group
+  - name: consumerGroup
+    value: "todo-app-group"
+
+  # Consumer configuration
+  - name: initialOffset
+    value: "newest"  # Start from newest messages
+
+  - name: sessionTimeout
+    value: "30000"  # 30 seconds
+
+  - name: heartbeatInterval
+    value: "3000"  # 3 seconds
+
+  # Producer configuration
+  - name: producerAcks
+    value: "1"  # Wait for leader acknowledgment
+
+  - name: producerRetries
+    value: "3"
+
+  # Performance tuning
+  - name: fetchMin
+    value: "1"
+
+  - name: fetchDefault
+    value: "1048576"  # 1MB
+
+  # Compression
+  - name: compressionType
+    value: "snappy"

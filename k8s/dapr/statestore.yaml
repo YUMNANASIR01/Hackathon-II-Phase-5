@@ -1,0 +1,50 @@
+# Dapr State Store Component - PostgreSQL
+# Provides distributed state management using Neon PostgreSQL
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: statestore
+  namespace: default
+spec:
+  type: state.postgresql
+  version: v1
+  metadata:
+  # Connection string from Kubernetes secret
+  - name: connectionString
+    secretKeyRef:
+      name: todo-secrets
+      key: DATABASE_URL
+
+  # Table name for state storage
+  - name: tableName
+    value: "dapr_state"
+
+  # Metadata table name
+  - name: metadataTableName
+    value: "dapr_metadata"
+
+  # Timeout for database operations
+  - name: timeoutInSeconds
+    value: "30"
+
+  # Enable optimistic concurrency control
+  - name: actorStateStore
+    value: "true"
+
+  # Cleanup interval for expired state
+  - name: cleanupIntervalInSeconds
+    value: "3600"
+
+  # Connection pool settings
+  - name: maxConns
+    value: "10"
+
+  - name: connectionMaxIdleTime
+    value: "5m"
+
+  # Query timeout
+  - name: queryExecMode
+    value: "cache_statement"
+scopes:
+- backend-service
+- frontend-service

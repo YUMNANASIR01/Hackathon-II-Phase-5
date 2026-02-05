@@ -1,0 +1,67 @@
+# Dapr Pub/Sub Component - Kafka
+# Provides event streaming capabilities through Kafka abstraction
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: kafka-pubsub
+  namespace: default
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+  # Kafka broker addresses
+  - name: brokers
+    value: "todo-kafka-kafka-bootstrap.kafka.svc.cluster.local:9092"
+
+  # Consumer group for the application
+  - name: consumerGroup
+    value: "todo-service-group"
+
+  # Client ID for identification
+  - name: clientId
+    value: "todo-app-client"
+
+  # Authentication (none for internal cluster communication)
+  - name: authType
+    value: "none"
+
+  # Maximum message size (1MB)
+  - name: maxMessageBytes
+    value: "1048576"
+
+  # Consumer configuration
+  - name: consumeRetryInterval
+    value: "200ms"
+
+  # Enable idempotent producer for exactly-once semantics
+  - name: enableIdempotence
+    value: "true"
+
+  # Compression
+  - name: compressionType
+    value: "snappy"
+
+  # Session timeout
+  - name: sessionTimeout
+    value: "6000"
+
+  # Heartbeat interval
+  - name: heartbeatInterval
+    value: "2000"
+
+  # Auto offset reset
+  - name: autoOffsetReset
+    value: "latest"
+
+  # Enable auto commit
+  - name: enableAutoCommit
+    value: "false"
+
+  # Isolation level
+  - name: isolationLevel
+    value: "read_committed"
+scopes:
+- backend-service
+- notification-service
+- recurring-task-service
+- audit-service
