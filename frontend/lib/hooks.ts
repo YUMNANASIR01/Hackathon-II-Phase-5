@@ -57,8 +57,8 @@ export const useAuth = () => {
           email: response.email,
           name: response.name,
         });
-        showToast('Account created successfully!', 'success');
-        router.push('/tasks');
+        showToast('Account created successfully! Please sign in.', 'success');
+        router.push('/login');
       } catch (err) {
         const apiError = err as ApiError;
         const message = apiError.message || 'Failed to sign up';

@@ -19,7 +19,13 @@ from backend.models import TaskRead, TaskCreate, TaskUpdate, UserRead, UserCreat
 from backend.database import get_session, create_db_and_tables
 from backend.security import verify_access_token, create_access_token, verify_password
 
+# Import skills router
+from backend.routes import skills as skills_router
+
 app = FastAPI(title="Todo App API", version="1.0.0")
+
+# Include routers
+app.include_router(skills_router.router)
 
 # Add CORS middleware
 app.add_middleware(
