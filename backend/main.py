@@ -38,6 +38,11 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://127.0.0.1:3001",
         "http://127.0.0.1:3002",
+        # EKS LoadBalancer URLs
+        "http://abe4160e0ad0d4c1e9f9a6244a28673a-1021743454.us-east-1.elb.amazonaws.com",
+        "http://ad30a566f9d5d4b1b9e03006e7608a88-1414134967.us-east-1.elb.amazonaws.com:8000",
+        # Allow all for production (can be restricted later)
+        "*",
     ],
     allow_credentials=True,
     allow_methods=["*"],

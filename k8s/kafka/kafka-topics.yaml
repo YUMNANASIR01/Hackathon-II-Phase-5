@@ -1,103 +1,65 @@
-# Kafka Topics for Todo Application
-# These topics handle different event types in the event-driven architecture
-
----
-# Task Events Topic
-# Handles all task CRUD operations (create, update, delete, complete)
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
   name: task-events
   namespace: kafka
   labels:
-    strimzi.io/cluster: todo-kafka
+    strimzi.io/cluster: todo-kafka-cluster
 spec:
   partitions: 3
-  replicas: 1
+  replicas: 2
   config:
-    retention.ms: 604800000  # 7 days
-    segment.bytes: 1073741824  # 1GB
-    compression.type: producer
-    max.message.bytes: 1048576  # 1MB
-    min.insync.replicas: 1
-
+    retention.ms: 604800000
+    segment.bytes: 1073741824
 ---
-# Reminders Topic
-# Handles scheduled reminder events for tasks with due dates
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
   name: reminders
   namespace: kafka
   labels:
-    strimzi.io/cluster: todo-kafka
+    strimzi.io/cluster: todo-kafka-cluster
 spec:
   partitions: 3
-  replicas: 1
+  replicas: 2
   config:
-    retention.ms: 604800000  # 7 days
-    segment.bytes: 1073741824
-    compression.type: producer
-    max.message.bytes: 1048576
-    min.insync.replicas: 1
-
+    retention.ms: 604800000
 ---
-# Task Updates Topic
-# Handles real-time sync across multiple clients
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
   name: task-updates
   namespace: kafka
   labels:
-    strimzi.io/cluster: todo-kafka
+    strimzi.io/cluster: todo-kafka-cluster
 spec:
   partitions: 3
-  replicas: 1
+  replicas: 2
   config:
-    retention.ms: 86400000  # 1 day (shorter retention for real-time updates)
-    segment.bytes: 536870912  # 512MB
-    compression.type: producer
-    max.message.bytes: 1048576
-    min.insync.replicas: 1
-
+    retention.ms: 604800000
 ---
-# Recurring Tasks Topic
-# Handles recurring task generation events
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
   name: recurring-tasks
   namespace: kafka
   labels:
-    strimzi.io/cluster: todo-kafka
+    strimzi.io/cluster: todo-kafka-cluster
 spec:
-  partitions: 2
-  replicas: 1
+  partitions: 3
+  replicas: 2
   config:
-    retention.ms: 604800000  # 7 days
-    segment.bytes: 1073741824
-    compression.type: producer
-    max.message.bytes: 1048576
-    min.insync.replicas: 1
-
+    retention.ms: 604800000
 ---
-# Audit Log Topic
-# Stores complete history of all operations for compliance
 apiVersion: kafka.strimzi.io/v1beta2
 kind: KafkaTopic
 metadata:
   name: audit-log
   namespace: kafka
   labels:
-    strimzi.io/cluster: todo-kafka
+    strimzi.io/cluster: todo-kafka-cluster
 spec:
-  partitions: 2
-  replicas: 1
+  partitions: 3
+  replicas: 2
   config:
-    retention.ms: 2592000000  # 30 days
-    segment.bytes: 1073741824
-    compression.type: producer
-    max.message.bytes: 1048576
-    min.insync.replicas: 1
-    cleanup.policy: compact  # Keep latest state for each key
+    retention.ms: 2592000000

@@ -3,7 +3,7 @@
 ## ✅ What I've Done
 
 1. **Fixed your `.env` file** - Removed quotes around DATABASE_URL
-2. **Now points to Neon** - `postgresql://neondb_owner:npg_C3riNGTZKhu1@ep-tiny-rain-abl3qwkm-pooler.eu-west-2.aws.neon.tech/neondb`
+2. **Now points to Neon** - `postgresql://username:password@your-neon-host/database` (configure in your .env file)
 
 ---
 

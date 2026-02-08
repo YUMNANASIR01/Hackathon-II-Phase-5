@@ -108,11 +108,11 @@ oke-node-pool-1-node-2                 Ready    node    5m    v1.28.2
 # Create namespace
 kubectl create namespace todo-app
 
-# Create secrets (use your actual values)
+# Create secrets (REPLACE with your actual values!)
 kubectl create secret generic todo-secrets \
-  --from-literal=DATABASE_URL="postgresql://neondb_owner:npg_C3riNGTZKhu1@ep-tiny-rain-abl3qwkm-pooler.eu-west-2.aws.neon.tech/neondb?sslmode=require" \
-  --from-literal=BETTER_AUTH_SECRET="admin1234" \
-  --from-literal=OPENAI_API_KEY="sk-proj-..." \
+  --from-literal=DATABASE_URL="YOUR_DATABASE_URL_HERE" \
+  --from-literal=BETTER_AUTH_SECRET="YOUR_STRONG_SECRET_HERE" \
+  --from-literal=OPENAI_API_KEY="YOUR_OPENAI_API_KEY_HERE" \
   -n todo-app
 
 # Verify

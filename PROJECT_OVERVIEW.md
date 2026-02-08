@@ -443,7 +443,7 @@ minikube service todo-frontend --url
 ### Backend (.env)
 ```env
 DATABASE_URL=postgresql://...      # Neon PostgreSQL (already set)
-BETTER_AUTH_SECRET=admin1234       # Change to strong 32+ char string before production
+BETTER_AUTH_SECRET=your_strong_secret_here  # MUST change to strong 32+ char random string
 FRONTEND_URL=http://localhost:3000 # Update to Vercel domain in production
 ENVIRONMENT=development            # Change to 'production' for production
 OPENAI_API_KEY=your_openai_api_key_here  # For AI chatbot functionality

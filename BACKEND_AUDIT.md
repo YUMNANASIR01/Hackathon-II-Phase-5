@@ -288,8 +288,8 @@ fastapi-cors          - CORS middleware
 
 ### Current .env.example
 ```
-BETTER_AUTH_SECRET='admin1234'
-DATABASE_URL='postgresql://neondb_owner:...'
+BETTER_AUTH_SECRET='your-strong-secret-here'
+DATABASE_URL='postgresql://username:password@host/database'
 ```
 
 **Issues**:

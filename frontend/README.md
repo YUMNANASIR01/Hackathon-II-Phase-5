@@ -46,7 +46,7 @@ A professional, production-ready Next.js 16+ frontend application for managing t
 3. **Update .env.local** with your configuration:
    ```env
    NEXT_PUBLIC_API_URL=http://localhost:8000
-   NEXT_PUBLIC_AUTH_SECRET=admin1234
+   NEXT_PUBLIC_AUTH_SECRET=your_strong_secret_here  # Must match backend BETTER_AUTH_SECRET
    ```
 
 ### Development

@@ -1,0 +1,198 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-agent
+  namespace: todo-app
+  labels:
+    app: ai-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-agent
+  template:
+    metadata:
+      labels:
+        app: ai-agent
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "ai-agent"
+        dapr.io/app-port: "8001"
+        dapr.io/log-level: "info"
+    spec:
+      containers:
+        - name: ai-agent
+          image: 136673893754.dkr.ecr.us-east-1.amazonaws.com/todo-agent:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8001
+              name: http
+          env:
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openai-credentials
+                  key: OPENAI_API_KEY
+            - name: BACKEND_URL
+              value: "http://backend.todo-app.svc.cluster.local:8000"
+            - name: ENVIRONMENT
+              value: "production"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+            limits:
+              memory: "512Mi"
+              cpu: "400m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-agent
+  namespace: todo-app
+  labels:
+    app: ai-agent
+spec:
+  selector:
+    app: ai-agent
+  ports:
+    - port: 8001
+      targetPort: 8001
+      protocol: TCP
+      name: http
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  namespace: todo-app
+  labels:
+    app: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "notification-service"
+        dapr.io/app-port: "8002"
+        dapr.io/log-level: "info"
+    spec:
+      containers:
+        - name: notification-service
+          image: REPLACE_WITH_ECR_URL/notification-service:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8002
+              name: http
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "todo-kafka-cluster-kafka-bootstrap.kafka.svc.cluster.local:9092"
+            - name: ENVIRONMENT
+              value: "production"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  namespace: todo-app
+  labels:
+    app: notification-service
+spec:
+  selector:
+    app: notification-service
+  ports:
+    - port: 8002
+      targetPort: 8002
+      protocol: TCP
+      name: http
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recurring-tasks-service
+  namespace: todo-app
+  labels:
+    app: recurring-tasks-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recurring-tasks-service
+  template:
+    metadata:
+      labels:
+        app: recurring-tasks-service
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "recurring-tasks-service"
+        dapr.io/app-port: "8003"
+        dapr.io/log-level: "info"
+    spec:
+      containers:
+        - name: recurring-tasks-service
+          image: REPLACE_WITH_ECR_URL/recurring-tasks-service:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8003
+              name: http
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DATABASE_URL
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "todo-kafka-cluster-kafka-bootstrap.kafka.svc.cluster.local:9092"
+            - name: ENVIRONMENT
+              value: "production"
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recurring-tasks-service
+  namespace: todo-app
+  labels:
+    app: recurring-tasks-service
+spec:
+  selector:
+    app: recurring-tasks-service
+  ports:
+    - port: 8003
+      targetPort: 8003
+      protocol: TCP
+      name: http
+  type: ClusterIP
